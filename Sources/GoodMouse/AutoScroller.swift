@@ -5,15 +5,14 @@ import SwiftUI
 /// window is touched on the main thread.
 /// Click (toggle): scrolls by distance from the anchor until any click, Esc or wheel.
 /// Hold and drag: stops when the middle button is released.
-/// The scroll always goes to the view under the anchor, even when the pointer moves over a
-/// toolbar, another frame or another app's window.
+/// Scroll events go out at the pointer, like any wheel. Don't stamp them with another position:
+/// since 2026-11-24 (macOS 15.8.3) the window server moves the pointer to the position of posted
+/// scroll events (2.4–2.8 aimed at the anchor and trapped the pointer in the indicator), and
+/// apps ignore scroll events sent straight to them with postToPid.
 final class AutoScroller {
     private(set) var active = false
     var onActiveChanged: () -> Void = {}
     private var anchor = CGPoint.zero
-    private var anchorWindow: ScreenWindow?
-    private var pointerOutside = false   // pointer over another window than the anchor's
-    private var lastWindowCheck = 0.0
     private var held = false
     private var movedWhileHeld = false
     private var carry = (x: 0.0, y: 0.0)
@@ -49,9 +48,6 @@ final class AutoScroller {
     private func start(at p: CGPoint, speed: Double) {
         active = true
         anchor = p
-        anchorWindow = WindowLookup.window(at: p)
-        pointerOutside = false
-        lastWindowCheck = 0
         held = true
         movedWhileHeld = false
         carry = (0, 0)
@@ -73,10 +69,6 @@ final class AutoScroller {
         lastFrame = t
         let loc = cursorLocation()
         let dx = loc.x - anchor.x, dy = loc.y - anchor.y
-        if let anchorWindow, t - lastWindowCheck > 100 {   // window list query ~10× per second, not every frame
-            lastWindowCheck = t
-            pointerOutside = WindowLookup.window(at: loc) != anchorWindow
-        }
         if held && hypot(dx, dy) > deadZone * 2 { movedWhileHeld = true }
         // Cursor below the anchor scrolls the page down (negative wheel delta), right scrolls right.
         carry.y -= velocity(dy) * dt
@@ -84,8 +76,7 @@ final class AutoScroller {
         let iy = carry.y.rounded(.towardZero), ix = carry.x.rounded(.towardZero)
         carry.y -= iy; carry.x -= ix
         if iy != 0 || ix != 0 {
-            postScroll(units: .pixel, vertical: Int32(iy), horizontal: Int32(ix), at: anchor,
-                       target: pointerOutside ? anchorWindow : nil)
+            postScroll(units: .pixel, vertical: Int32(iy), horizontal: Int32(ix))
         }
     }
 }

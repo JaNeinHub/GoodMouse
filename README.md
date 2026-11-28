@@ -9,7 +9,7 @@ Free and open source (GPL-3.0). macOS 13 Ventura or newer, Apple Silicon and Int
 - **Reverse the wheel for the mouse only.** The trackpad keeps natural scrolling.
 - **Smooth scrolling like on Windows.** Every notch scrolls a fixed distance with a short glide. No fake trackpad gestures and no momentum, so pages don't suddenly jump.
 - **Bounce filter.** Many mouse wheels sometimes send a single tick in the wrong direction. GoodMouse drops it.
-- **Middle-click autoscroll.** Click to toggle, or hold and drag. The speed depends on how far the pointer is from where you clicked, and the page you started on keeps scrolling even if the pointer moves onto the toolbar or out of the window. Middle-click on links still opens them in a new tab.
+- **Middle-click autoscroll.** Click to toggle, or hold and drag. The speed depends on how far the pointer is from where you clicked. Like the wheel, it scrolls whatever is under the pointer. Middle-click on links still opens them in a new tab.
 - **Side buttons for back and forward.** Works in Safari, Finder and other Apple apps, Firefox and others, with any keyboard layout. A switch swaps the two buttons if your mouse reports them the other way round.
 - **Zoom with a key + wheel** (off by default). Pick any modifier combination; one zoom step per notch, like Ctrl + wheel on Windows. The key + middle click resets to 100 %.
 - **Finer tracking speed** than the slider in System Settings.

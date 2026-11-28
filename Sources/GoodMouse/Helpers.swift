@@ -26,22 +26,14 @@ struct ScreenWindow: Equatable {
 
 /// Posts a scroll event. Pixel units give smooth, phase-less scrolling (no trackpad
 /// gestures, no momentum); line units mimic a classic notched wheel.
-/// `location` is where the app hit-tests the event (default: the cursor). With `target`, the event
-/// goes straight to that window's app instead of the window under the cursor.
-func postScroll(units: CGScrollEventUnit, vertical: Int32, horizontal: Int32 = 0, flags: CGEventFlags = [],
-                at location: CGPoint? = nil, target: ScreenWindow? = nil) {
+/// The event keeps the pointer position it is created with: never set another location
+/// (macOS moves the pointer to it, see AutoScroller).
+func postScroll(units: CGScrollEventUnit, vertical: Int32, horizontal: Int32 = 0, flags: CGEventFlags = []) {
     guard let e = CGEvent(scrollWheelEvent2Source: nil, units: units, wheelCount: 2,
                           wheel1: vertical, wheel2: horizontal, wheel3: 0) else { return }
-    e.location = location ?? cursorLocation()
     e.flags = flags
     e.setIntegerValueField(.eventSourceUserData, value: ownEventMarker)
-    if let target {
-        // 91 = window under the pointer, 92 = the one that can handle the event (AppKit routes by these).
-        for field: UInt32 in [91, 92] { e.setIntegerValueField(CGEventField(rawValue: field)!, value: Int64(target.id)) }
-        e.postToPid(target.pid)
-    } else {
-        e.post(tap: .cgSessionEventTap)
-    }
+    e.post(tap: .cgSessionEventTap)
 }
 
 /// The app owning the window under the cursor (where wheel and clicks go).

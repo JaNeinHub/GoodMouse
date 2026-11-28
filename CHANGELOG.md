@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10 (2026-11-28)
+- Not signed with a Developer ID yet; see the note in the README on how to open it.
+- Fix: autoscroll could trap the pointer in the little circle. Since a recent macOS change, every time the pointer reached the edge of the circle it jumped back to the centre.
+- Autoscroll now scrolls whatever is under the pointer, like the wheel. It no longer keeps scrolling the page it started on when the pointer moves onto the toolbar or out of the window (macOS doesn't allow that any more without moving the pointer).
+
 ## 2.8 (2026-11-23): first release on GitHub
 - Not signed with a Developer ID yet; see the note in the README on how to open it.
 - Dock move: windows on a hidden desktop of the other screen (e.g. behind a full-screen app) are pulled over too, quietly: the other screen keeps showing what it showed, nothing slides.
