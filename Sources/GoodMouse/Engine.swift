@@ -133,7 +133,7 @@ final class Engine {
             let t = nowMs()
             timeouts = timeouts.filter { t - $0 < 10_000 } + [t]
             if timeouts.count >= 3 {
-                DispatchQueue.main.async { AppDelegate.pause(reason: "macOS reported slow input handling. GoodMouse paused itself.") }
+                DispatchQueue.main.async { AppDelegate.pause(reason: L("macOS reported slow input handling. GoodMouse paused itself.")) }
                 return pass
             }
             refreshTaps()

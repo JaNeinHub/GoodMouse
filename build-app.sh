@@ -1,10 +1,23 @@
 #!/bin/zsh
-# Builds GoodMouse.app (universal: Apple Silicon + Intel, ad-hoc signed) into dist/GoodMouse <version>/.
+# Builds GoodMouse.app (universal: Apple Silicon + Intel, signed with "JaNein Signing" (ad-hoc fallback)) into dist/GoodMouse <version>/.
 # The version comes from the VERSION file; earlier versions stay untouched.
-# Needs only the Xcode Command Line Tools. For a public release, sign it afterwards with sign-and-notarize.sh.
+# Needs only the Xcode Command Line Tools.
+#
+#   ./build-app.sh            development build (ad-hoc signature if the signing identity is missing)
+#   ./build-app.sh --release  release build: must be signed with the release identity (installed copies
+#                             only accept updates with the same signature), complete translations,
+#                             passing tests, and GoodMouse-<version>.zip next to the app
 set -e
 cd "${0:A:h}"
+RELEASE=0
+[[ "${1:-}" == "--release" ]] && RELEASE=1
 VERSION="$(tr -d '[:space:]' < VERSION)"
+# Translations: every L("…") key needs a German entry (missing ones would just show English).
+if ! python3 check-strings.py; then
+    (( RELEASE )) && { echo "Release stopped: translations incomplete"; exit 1; }
+    echo "Warning: translations incomplete, see above"
+fi
+(( RELEASE )) && swift test
 swift build -c release --arch arm64
 swift build -c release --arch x86_64
 OUT="dist/GoodMouse $VERSION"
@@ -33,6 +46,8 @@ if [[ ! -f Icon/AppIcon.icns ]]; then
     iconutil -c icns "$ICONSET" -o Icon/AppIcon.icns
 fi
 cp Icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# Text follows the system language: English keys in the code, translations in Localization/.
+cp -R Localization/en.lproj Localization/de.lproj "$APP/Contents/Resources/"
 lipo -create .build/arm64-apple-macosx/release/GoodMouse .build/x86_64-apple-macosx/release/GoodMouse \
      -output "$APP/Contents/MacOS/GoodMouse"
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -44,6 +59,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleName</key><string>GoodMouse</string>
     <key>CFBundleExecutable</key><string>GoodMouse</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>$VERSION</string>
@@ -54,6 +71,26 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-codesign --force --sign - --timestamp=none "$APP"
+# Sign with the local self-signed identity (stable identity, so macOS keeps
+# permissions across updates). Override with SIGN_IDENTITY=...; falls back to
+# ad-hoc when the identity isn't in the keychain (e.g. builds from source).
+SIGN_ID="${SIGN_IDENTITY:-JaNein Signing}"
+if security find-identity -p codesigning | grep -qF "\"$SIGN_ID\""; then
+    codesign --force --sign "$SIGN_ID" --timestamp=none "$APP"
+elif (( RELEASE )); then
+    echo "Release stopped: signing identity '$SIGN_ID' not found. An ad-hoc release could not update itself."
+    exit 1
+else
+    echo "Signing identity '$SIGN_ID' not found, signing ad-hoc"
+    codesign --force --sign - --timestamp=none "$APP"
+fi
+codesign -dv --verbose=2 "$APP" 2>&1 | grep -E '^(Authority|Signature)=' || true
 lipo -archs "$APP/Contents/MacOS/GoodMouse"
 echo "Built $APP"
+if (( RELEASE )); then
+    codesign --verify --deep --strict "$APP"
+    ZIP="$OUT/GoodMouse-$VERSION.zip"   # the updater looks for exactly this name
+    rm -f "$ZIP"
+    ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
+    echo "Release zip: $ZIP"
+fi

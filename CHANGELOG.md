@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.11 (2026-11-28)
+- Updates: GoodMouse can update itself. It asks once whether it may check GitHub for updates (at launch and once a day; nothing else is sent). A new version only shows up inside GoodMouse and as a small dot on the menu bar icon, with Skip, View changelog and Update. Update checks the download's signature, replaces the app and restarts it.
+- Signed with the maintainer's own certificate instead of ad-hoc: macOS keeps the Accessibility permission across updates from now on. Coming from 2.10 or older, turn it on once more. Still not notarized, so the first launch needs "Open Anyway".
+- English and German, following the system language.
+
 ## 2.10 (2026-11-28)
 - Not signed with a Developer ID yet; see the note in the README on how to open it.
 - Fix: autoscroll could trap the pointer in the little circle. Since a recent macOS change, every time the pointer reached the edge of the circle it jumped back to the centre.

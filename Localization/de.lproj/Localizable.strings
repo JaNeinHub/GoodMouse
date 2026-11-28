@@ -1,0 +1,106 @@
+/* GoodMouse: German. Keys are the English text from the code (L("…")); check-strings.py finds missing ones. */
+
+/* Second copy running */
+"GoodMouse %@ is already running" = "GoodMouse %@ läuft bereits";
+"Only one GoodMouse can run at a time. Quit version %@ and use this one (%@)?" = "Es kann immer nur ein GoodMouse laufen. Version %@ beenden und diese hier (%@) verwenden?";
+"Use %@" = "%@ verwenden";
+"Keep %@" = "%@ behalten";
+
+/* Quick panel */
+"Enabled" = "Aktiviert";
+"Resume" = "Fortsetzen";
+"macOS reported slow input handling. GoodMouse paused itself." = "macOS hat eine langsame Eingabeverarbeitung gemeldet. GoodMouse hat sich pausiert.";
+"Needs Accessibility permission." = "Braucht die Berechtigung für Bedienungshilfen.";
+"Open Accessibility settings" = "Bedienungshilfen-Einstellungen öffnen";
+"Wheel" = "Mausrad";
+"Reverse wheel direction (opposite of trackpad)" = "Scrollrichtung umkehren (entgegen dem Trackpad)";
+"Smooth scrolling (Windows style)" = "Weiches Scrollen (wie unter Windows)";
+"Distance per notch" = "Strecke pro Raste";
+"Zoom: hold" = "Zoomen: halte";
+"+ wheel" = "+ Mausrad";
+"One zoom step (⌘+ / ⌘−) per notch, like Ctrl+wheel on Windows. %@ + middle click: back to 100 %%." = "Eine Zoomstufe (⌘+ / ⌘−) pro Raste, wie Strg + Mausrad unter Windows. %@ + Mittelklick: zurück auf 100 %%.";
+"Pointer" = "Zeiger";
+"Tracking speed" = "Zeigergeschwindigkeit";
+"Slow" = "Langsam";
+"Fast" = "Schnell";
+"Same setting as System Settings → Mouse → Tracking speed." = "Dieselbe Einstellung wie Systemeinstellungen → Maus → Zeigergeschwindigkeit.";
+"Dock: move app to this screen" = "Dock: App auf diesen Bildschirm holen";
+"Middle-click a Dock icon" = "Mittelklick auf ein Dock-Symbol";
+"Click a Dock icon while holding" = "Dock-Klick mit gedrückter Taste";
+"Moves the app's windows to the screen under the pointer and brings the app to the front, also windows hidden on another desktop (e.g. behind a full-screen app)." = "Holt die Fenster der App auf den Bildschirm unter dem Zeiger und bringt die App nach vorne, auch Fenster, die auf einem anderen Schreibtisch versteckt sind (z. B. hinter einer Vollbild-App).";
+"Buttons" = "Tasten";
+"Side buttons: back / forward" = "Seitentasten: zurück / vor";
+"Middle-click autoscroll" = "Autoscroll mit Mittelklick";
+"Middle-click on links stays native" = "Mittelklick auf Links bleibt normal";
+"Links open in a new tab as usual. Tabs and buttons too, where the app exposes them to Accessibility (e.g. Safari, not Chrome)." = "Links öffnen sich wie gewohnt in einem neuen Tab. Tabs und Schaltflächen ebenso, wo die App sie den Bedienungshilfen zeigt (z. B. Safari, nicht Chrome).";
+"Launch at login" = "Bei Anmeldung starten";
+"Hide menu bar icon" = "Symbol ausblenden";
+"GoodMouse keeps running. Open it again (e.g. via Spotlight) to show the icon." = "GoodMouse läuft weiter. Öffne es erneut (z. B. über Spotlight), um das Symbol in der Menüleiste wieder anzuzeigen.";
+"Advanced options…" = "Erweitert…";
+"App rules and fine tuning" = "App-Regeln und Feineinstellungen";
+"Quit" = "Beenden";
+
+/* Key recorder */
+"Off" = "Aus";
+"Press key…" = "Taste drücken…";
+"Modifier keys only" = "Nur Sondertasten";
+"Click, then press ⌘, ⌃, ⌥, ⇧ or fn (or a combination). Esc cancels, × turns it off." = "Klicken, dann ⌘, ⌃, ⌥, ⇧ oder fn drücken (auch kombiniert). Esc bricht ab, × schaltet es aus.";
+"Turn off" = "Ausschalten";
+
+/* Advanced options window */
+"GoodMouse Advanced Options" = "GoodMouse: Erweiterte Optionen";
+"App rules" = "App-Regeln";
+"No apps yet." = "Noch keine Apps.";
+"Add a running app…" = "Laufende App hinzufügen…";
+"Add by name" = "Per Name hinzufügen";
+"App name, bundle id or file name" = "App-Name, Bundle-ID oder Dateiname";
+"Add" = "Hinzufügen";
+"Classic: lines per notch: %d" = "Klassisch: Zeilen pro Raste: %d";
+"Smooth: like everywhere · Classic: no smoothing or autoscroll, still reversed · Off: GoodMouse ignores the app. 🔍 = zoom allowed. ⇧ = Shift + wheel scrolls sideways (turn off for games)." = "Weich: wie überall · Klassisch: ohne Glätten und Autoscroll, aber umgekehrt · Aus: GoodMouse ignoriert die App. 🔍 = Zoomen erlaubt. ⇧ = Shift + Mausrad scrollt seitwärts (für Spiele ausschalten).";
+"Scrolling" = "Scrollen";
+"Smooth" = "Weich";
+"Classic" = "Klassisch";
+"Matched by name" = "Über den Namen erkannt";
+"Zoom with the wheel allowed" = "Zoomen mit dem Mausrad erlaubt";
+"Zoom with the wheel off in this app" = "Zoomen mit dem Mausrad in dieser App aus";
+"Shift + wheel scrolls sideways (macOS default)" = "Shift + Mausrad scrollt seitwärts (Standard von macOS)";
+"Shift + wheel keeps scrolling vertically in this app" = "Shift + Mausrad scrollt in dieser App weiter senkrecht";
+"Remove rule" = "Regel entfernen";
+"Fine tuning" = "Feineinstellungen";
+"Glide" = "Nachgleiten";
+"Bounce filter" = "Prellfilter";
+"Bounces filtered: %d" = "Gefilterte Preller: %d";
+"Autoscroll speed" = "Autoscroll-Tempo";
+"Swap back and forward" = "Zurück und vor tauschen";
+"Last side button: none pressed yet" = "Letzte Seitentaste: noch keine gedrückt";
+"Last side button: #%d → %@" = "Letzte Seitentaste: #%d → %@";
+"back" = "zurück";
+"forward" = "vor";
+
+/* Updates */
+"Check for updates automatically?" = "Automatisch nach Updates suchen?";
+"When it starts and once a day, GoodMouse asks GitHub for the latest version number. GitHub sees your IP address, as with any website; nothing else is sent. Updates are only shown here, never as a notification." = "Beim Start und einmal am Tag fragt GoodMouse bei GitHub nach der neuesten Versionsnummer. GitHub sieht dabei deine IP-Adresse, wie bei jeder Website; sonst wird nichts gesendet. Updates werden nur hier angezeigt, nie als Mitteilung.";
+"No" = "Nein";
+"Yes" = "Ja";
+"Updates" = "Updates";
+"Check for updates automatically" = "Automatisch nach Updates suchen";
+"Check now" = "Jetzt suchen";
+"Checking…" = "Suche…";
+"GoodMouse %@ is up to date." = "GoodMouse %@ ist aktuell.";
+"Not checked yet." = "Noch nicht gesucht.";
+"Last checked: %@" = "Zuletzt gesucht: %@";
+"Update available: %@" = "Update verfügbar: %@";
+"Skip" = "Überspringen";
+"View changelog" = "Änderungen ansehen";
+"Update" = "Aktualisieren";
+"Download…" = "Laden…";
+"Downloading…" = "Wird geladen…";
+"Installing… GoodMouse restarts in a moment." = "Wird installiert… GoodMouse startet gleich neu.";
+"GoodMouse, update available" = "GoodMouse, Update verfügbar";
+"This copy isn't signed with the release certificate (e.g. built from source). Updates open the download page instead of installing themselves." = "Diese Kopie ist nicht mit dem Release-Zertifikat signiert (z. B. selbst gebaut). Updates öffnen die Download-Seite, statt sich selbst zu installieren.";
+"Test source instead of GitHub: %@" = "Testquelle statt GitHub: %@";
+"Couldn't reach GitHub. Try again later." = "GitHub ist nicht erreichbar. Versuch es später noch einmal.";
+"The download failed. Try again later." = "Der Download ist fehlgeschlagen. Versuch es später noch einmal.";
+"The download isn't signed like this copy of GoodMouse, so it was not installed." = "Der Download ist nicht so signiert wie dieses GoodMouse und wurde deshalb nicht installiert.";
+"GoodMouse can't replace itself in this folder. Move it to Applications, or download the update by hand." = "GoodMouse kann sich in diesem Ordner nicht selbst ersetzen. Leg es in den Programme-Ordner oder lade das Update von Hand.";
+"The update couldn't be installed. This version keeps running." = "Das Update konnte nicht installiert werden. Diese Version läuft weiter.";

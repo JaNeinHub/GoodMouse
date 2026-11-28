@@ -1,79 +1,46 @@
 # Releasing GoodMouse
 
-How a new version gets from this repository to a signed download on the [Releases page](https://github.com/JaNeinHub/GoodMouse/releases).
+How a new version gets from this repository to the [Releases page](https://github.com/JaNeinHub/GoodMouse/releases), and from there to every installed copy through the built-in updater.
 
-There are two roles:
+Everything works with the Xcode Command Line Tools alone (`xcode-select --install`). Xcode is not needed.
 
-- **Maintainer:** builds the app and publishes the release on GitHub.
-- **Signer:** has a paid Apple Developer account and signs and notarizes the app, so it opens on any Mac without a Gatekeeper warning.
+## Signing
 
-Everything works with the Xcode Command Line Tools alone (`xcode-select --install`). Neither role needs Xcode.
+Releases are signed with the maintainer's own code-signing certificate (self-signed, kept in the login keychain; `build-app.sh` uses the identity named in `SIGN_IDENTITY`, by default the maintainer's). That signature matters twice:
 
-## Why signing matters
+- **Accessibility permission.** macOS identifies the app by bundle id and certificate, so users grant access once and keep it across updates.
+- **Updates.** An installed GoodMouse only installs an update that carries the same certificate. A zip signed by anyone else, or modified after signing, is refused.
 
-An unsigned or self-signed app downloaded from the internet is blocked on first launch. Users have to find "Open Anyway" in System Settings → Privacy & Security, and many give up there.
+So: **always sign releases with the same certificate, and keep a backup of it** (the .p12 file and its password, outside the repository). Losing it means no installed copy can update itself any more; users would have to download the next version by hand and grant Accessibility again.
 
-A **Developer ID** signature plus Apple's **notarization** removes that step. It also keeps the Accessibility permission across updates: macOS identifies the app by the signer's Team ID, so users grant access once, not after every update. **Always use the same signer (Team ID).** A different Team ID counts as a different app, and every user has to grant Accessibility again.
-
-## One-time setup (signer)
-
-1. **Apple Developer Program** membership (99 USD per year) at [developer.apple.com](https://developer.apple.com/programs/). Note the **Team ID** (Membership details, 10 characters, e.g. `AB12CD34EF`).
-2. **Developer ID Application certificate.**
-   - In Keychain Access: Certificate Assistant → Request a Certificate From a Certificate Authority → "Saved to disk".
-   - On developer.apple.com: Certificates → "+" → **Developer ID Application** → upload the request → download the certificate → double-click it.
-   - Check: `security find-identity -v -p codesigning` lists `Developer ID Application: <Name> (<TEAMID>)`.
-   - Keep the private key on that Mac (and a backup). Never send it to anyone; the signer runs the script below instead.
-3. **App-specific password** for notarization: [account.apple.com](https://account.apple.com) → Sign-In and Security → App-Specific Passwords. Then store it once in the keychain:
-
-   ```sh
-   xcrun notarytool store-credentials goodmouse-notary --apple-id <apple id> --team-id <TEAMID>
-   ```
-
-   It asks for the app-specific password. `goodmouse-notary` is the profile name used below.
+A self-signed certificate doesn't satisfy Gatekeeper: the first launch of a downloaded copy needs "Open Anyway" in System Settings → Privacy & Security. Only an Apple Developer ID signature plus notarization removes that (`sign-and-notarize.sh`, needs a paid Apple Developer account). Switching to a Developer ID later changes the certificate: installed copies would refuse that update, so the first Developer ID release has to be installed by hand once, and users grant Accessibility once more.
 
 ## Each release
 
-### 1. Maintainer: prepare and build
-1. Set the new version in `VERSION` (e.g. `2.7`) and add an entry to `CHANGELOG.md`.
-2. Commit and push.
-3. Build: `./build-app.sh` → `dist/GoodMouse <version>/GoodMouse.app`.
-4. Send the app to the signer as a zip that keeps the bundle intact:
+### 1. Prepare and build
+1. Set the new version in `VERSION`: `x.y` or `x.y.z` (e.g. `2.12` or `2.12.1`). A trailing letter (`2.12a`) marks a test build that counts as older than `2.12`; don't publish those.
+2. Add a `## <version>` entry to `CHANGELOG.md`.
+3. Build: `./build-app.sh --release`. It stops if the signing identity is missing (an ad-hoc release couldn't update itself), if translations are incomplete or if a test fails. Result: `dist/GoodMouse <version>/GoodMouse.app` and `GoodMouse-<version>.zip` next to it.
+4. Try the app from the zip, then commit and push.
 
-   ```sh
-   ditto -c -k --keepParent "dist/GoodMouse 2.7/GoodMouse.app" GoodMouse-2.7-unsigned.zip
-   ```
+### 2. Publish on GitHub
+1. **Releases → Draft a new release.**
+   - Tag: `v<version>`, e.g. `v2.12` (created on publish). Title: `GoodMouse 2.12`.
+   - Notes: the `CHANGELOG.md` entry. "View changelog" in the app opens this page.
+   - Attach `GoodMouse-<version>.zip` from step 1, exactly that name: the updater looks for it.
+2. Save it as a **draft** first and check the attached zip. Installed copies only see published releases (not drafts or pre-releases).
+3. **Publish release.** From then on, every copy with automatic checks turned on shows the update within a day, and Check now shows it at once.
 
-   Alternatively the signer clones the repository at that commit and runs `./build-app.sh` themselves. That way they sign exactly what they built.
-
-### 2. Signer: sign and notarize
-Unzip (double-click), then:
-
-```sh
-./sign-and-notarize.sh "path/to/GoodMouse.app" "Developer ID Application: <Name> (<TEAMID>)" goodmouse-notary
-```
-
-The script:
-1. signs with hardened runtime (GoodMouse needs no extra entitlements),
-2. uploads to Apple and waits for notarization (usually 1–5 minutes),
-3. staples the ticket to the app,
-4. checks the result with Gatekeeper.
-
-It ends with `Done: …/GoodMouse-<version>.zip`. Send that zip back.
-
-If notarization fails, the script prints the submission ID. `xcrun notarytool log <id> --keychain-profile goodmouse-notary` shows why.
-
-### 3. Maintainer: check and publish
-1. Unzip the signed zip and check it:
-
-   ```sh
-   spctl --assess --type execute --verbose=2 GoodMouse.app
-   ```
-
-   The output must say `accepted` and `source=Notarized Developer ID`.
-2. On GitHub: **Releases → Draft a new release**.
-   - Tag: `v2.7` (created on publish). Title: `GoodMouse 2.7`.
-   - Notes: copy the `CHANGELOG.md` entry.
-   - Attach `GoodMouse-2.7.zip`, the signed zip, never the unsigned one.
-   - **Publish release.**
+Never replace the zip of a published release with a different build. Publish a new version instead.
 
 The README's download link points to `releases/latest`, so it picks up the new version automatically.
+
+## Testing the updater without GitHub
+
+The updater reads a hidden setting with a local feed in GitHub's format:
+
+```sh
+defaults write io.github.janeinhub.GoodMouse updateFeedURL "file:///path/to/feed.json"
+```
+
+`feed.json` needs `tag_name`, `html_url` and an `assets` entry whose `browser_download_url` is a `file://` URL of a release zip built with `--release`. Advanced options shows "Test source instead of GitHub" while it is set. Remove it afterwards with `defaults delete io.github.janeinhub.GoodMouse updateFeedURL`.

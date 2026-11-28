@@ -15,12 +15,14 @@ Free and open source (GPL-3.0). macOS 13 Ventura or newer, Apple Silicon and Int
 - **Finer tracking speed** than the slider in System Settings.
 - **Move an app to this screen from the Dock.** Middle-click a running app's Dock icon (or click it while holding a modifier combination, default ⌃⌥) and its windows move to the display under the pointer. This also works for windows hidden on another desktop of the other screen, e.g. behind a full-screen app: the window comes over without that screen switching away from what it shows.
 - **App rules.** Per app: smooth, classic (plain notches) or off, zoom allowed or not, and whether Shift + wheel scrolls sideways (turn that off for games where Shift does something else).
+- **Updates in one click, only if you want them.** GoodMouse asks once whether it may check for updates. A new version is only shown inside GoodMouse (and as a small dot on its menu bar icon), never as a notification: skip it, read what changed, or click Update and GoodMouse replaces itself and restarts.
+- **English and German**, following the system language.
 
 Trackpads, the Magic Mouse and mice with their own smooth scrolling driver (e.g. Logi Options+) are left alone.
 
 ## Install
 
-> **Not signed yet:** current releases are not signed with an Apple Developer ID or notarized, so macOS blocks the first launch ("Apple could not verify…"). Open it anyway once: try to open GoodMouse, then go to System Settings → Privacy & Security, scroll down and click **Open Anyway**. Also, until releases are signed, macOS forgets the Accessibility permission with every update; turn GoodMouse on there again after updating. Signed releases are planned.
+> **Not notarized:** since 2.11, releases are signed with the maintainer's own certificate, not with an Apple Developer ID, so macOS blocks the first launch ("Apple could not verify…"). Open it anyway once: try to open GoodMouse, then go to System Settings → Privacy & Security, scroll down and click **Open Anyway**. That's only needed once. Because every release carries the same signature, macOS keeps the Accessibility permission across updates (coming from 2.10 or older, turn it on once more).
 
 1. Download `GoodMouse-<version>.zip` from the [latest release](https://github.com/JaNeinHub/GoodMouse/releases/latest) and unzip it.
 2. Move **GoodMouse.app** into your **Applications** folder and open it.
@@ -37,13 +39,21 @@ Builds before 2.6 were shared privately under a different app ID. 2.6 takes over
 - Turn on **Launch at login** again in GoodMouse.
 - Delete the old copy of GoodMouse. If an old copy starts anyway, 2.6 quits it, so the two never run at the same time.
 
+## Updates
+
+The first time you open GoodMouse, it asks whether it may check for updates. You can change the answer any time in Advanced options → Updates, and check by hand there with **Check now**.
+
+When there is a new version, GoodMouse shows it in its panel and in Advanced options, and puts a small dot on its menu bar icon. It never interrupts you with it. **Skip** hides that version, **View changelog** opens the release page, and **Update** downloads the new version, checks that it carries the same signature as the installed one, replaces GoodMouse and restarts it. A download with any other signature is refused. This needs GoodMouse in a folder you can write to, e.g. Applications. Copies you built yourself open the download page instead.
+
 ## Uninstall
 
 Quit GoodMouse (menu bar icon → Quit), then move it to the Trash. Optionally remove it from the Accessibility list and delete its settings with `defaults delete io.github.janeinhub.GoodMouse`.
 
 ## Privacy
 
-GoodMouse has no network code. It collects nothing and sends nothing. Settings stay in your user preferences.
+GoodMouse collects nothing and sends nothing about you. Settings stay in your user preferences.
+
+Its only network access is the update check, and only if you allowed it (or click **Check now**): when it starts and once a day, it asks GitHub for the latest release (`api.github.com/repos/JaNeinHub/GoodMouse/releases/latest`). Like any website, GitHub sees your IP address. The request carries no settings, no identifier, not your language and not even GoodMouse's version number. Clicking **Update** downloads the release zip from GitHub. With automatic checks off, GoodMouse makes no network connections at all.
 
 Its event handling only ever sees the wheel and the middle/side buttons. Pointer movement, left and right clicks and the keyboard never pass through it. Two exceptions, both only while they are needed: left/right clicks and Esc while autoscroll is running (to stop it), and modifier keys while the Dock modifier-click is turned on.
 
@@ -63,7 +73,7 @@ cd GoodMouse
 ./build-app.sh
 ```
 
-The app is written to `dist/GoodMouse <version>/GoodMouse.app` (universal, ad-hoc signed). A self-built copy works the same, but macOS asks for Accessibility access again after every rebuild, because ad-hoc signatures change with each build.
+The app is written to `dist/GoodMouse <version>/GoodMouse.app` (universal). It's signed ad-hoc unless you have a signing identity (`SIGN_IDENTITY="Your Certificate" ./build-app.sh`). With an ad-hoc signature macOS asks for Accessibility access again after every rebuild, and the app can't update itself (it opens the download page instead). `swift test` runs the tests.
 
 Quit a running GoodMouse before you replace or rebuild it. An app that holds an active event tap and disappears from disk can leave macOS rejecting input until you log out. GoodMouse guards against this (it quits itself when its app file changes), and `build-app.sh` quits a running copy first, but it's safest not to rely on that.
 

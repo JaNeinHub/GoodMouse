@@ -1,10 +1,19 @@
 import SwiftUI
 import ServiceManagement
 import ApplicationServices
+import Combine
 
 let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
 
+/// Entry point. A copy started by the updater to install itself does that and quits before any app code runs.
 @main
+enum Launcher {
+    static func main() {
+        UpdateInstaller.runIfRequested()
+        GoodMouseApp.main()
+    }
+}
+
 struct GoodMouseApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
@@ -25,6 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var launchExecutableID: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        Snapshot.runIfRequested()
+        #endif
         guard resolveOtherInstances() else { return }
         statusMenu = StatusMenu()
         launchExecutableID = Self.executableID()
@@ -32,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PointerSpeed.reapply()
         PointerSpeed.watchNewDevices()
         WindowCache.start()
+        Updater.shared.start()
         // An old copy under the previous app id (2.5 or older), e.g. started later by its login item,
         // would reverse the wheel a second time: quit it.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification,
@@ -95,10 +108,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let otherVersion = others.first?.bundleURL.flatMap { Bundle(url: $0)?.infoDictionary?["CFBundleShortVersionString"] as? String } ?? "?"
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "GoodMouse \(otherVersion) is already running"
-        alert.informativeText = "Only one GoodMouse can run at a time. Quit version \(otherVersion) and use this one (\(appVersion))?"
-        alert.addButton(withTitle: "Use \(appVersion)")
-        alert.addButton(withTitle: "Keep \(otherVersion)")
+        alert.messageText = L("GoodMouse %@ is already running", otherVersion)
+        alert.informativeText = L("Only one GoodMouse can run at a time. Quit version %@ and use this one (%@)?", otherVersion, appVersion)
+        alert.addButton(withTitle: L("Use %@", appVersion))
+        alert.addButton(withTitle: L("Keep %@", otherVersion))
         guard alert.runModal() == .alertFirstButtonReturn else {
             NSApp.terminate(nil)
             return false
@@ -131,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct QuickPanel: View {
     @ObservedObject private var s = Settings.shared
     @ObservedObject private var state = AppState.shared
+    @ObservedObject private var updater = Updater.shared
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var trackingPosition = PointerSpeed.position(of: PointerSpeed.current())
     @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
@@ -138,48 +152,60 @@ struct QuickPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("GoodMouse").font(.headline)
+                Text(verbatim: "GoodMouse").font(.headline)
                 Text(appVersion).font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Toggle("Enabled", isOn: $s.enabled).toggleStyle(.switch).labelsHidden()
+                Toggle(L("Enabled"), isOn: $s.enabled).toggleStyle(.switch).labelsHidden()
             }
             if let reason = state.pausedReason {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(reason).foregroundStyle(.orange)
-                    Button("Resume") {
+                    Button(L("Resume")) {
                         state.pausedReason = nil
                         (NSApp.delegate as? AppDelegate)?.checkHealth()
                     }
                 }
             } else if !state.tapRunning {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Needs Accessibility permission.").foregroundStyle(.orange)
-                    Button("Open Accessibility settings") {
+                    Text(L("Needs Accessibility permission.")).foregroundStyle(.orange)
+                    Button(L("Open Accessibility settings")) {
                         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
                     }
                 }
             }
 
+            if updater.autoCheck == nil {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L("Check for updates automatically?"))
+                    caption(updatePrivacyText)
+                    HStack {
+                        Button(L("No")) { updater.setAutoCheck(false) }
+                        Button(L("Yes")) { updater.setAutoCheck(true) }
+                    }
+                }
+            }
+            UpdateRow(includingSkipped: false)
+
             Divider()
-            Text("Wheel").font(.subheadline.bold())
-            Toggle("Reverse wheel direction (opposite of trackpad)", isOn: $s.reverse)
-            Toggle("Smooth scrolling (Windows style)", isOn: $s.smooth)
-            SliderRow(title: "Distance per notch", value: $s.pxPerNotch, range: 30...300, step: 10, format: "%.0f px")
+            Text(L("Wheel")).font(.subheadline.bold())
+            Toggle(L("Reverse wheel direction (opposite of trackpad)"), isOn: $s.reverse)
+            Toggle(L("Smooth scrolling (Windows style)"), isOn: $s.smooth)
+            SliderRow(title: L("Distance per notch"), value: $s.pxPerNotch, range: 30...300, step: 10, format: "%.0f px")
             HStack {
-                Text("Zoom: hold")
+                Text(L("Zoom: hold"))
                 TriggerRecorder(trigger: $s.zoomTrigger)
-                Text("+ wheel")
+                Text(L("+ wheel"))
                 Spacer()
             }
             if s.zoomTrigger != 0 {
-                caption("One zoom step (⌘+ / ⌘−) per notch, like Ctrl+wheel on Windows. \(modifierSymbols(CGEventFlags(rawValue: s.zoomTrigger))) + middle click: back to 100 %.")
+                caption(L("One zoom step (⌘+ / ⌘−) per notch, like Ctrl+wheel on Windows. %@ + middle click: back to 100 %%.", modifierSymbols(CGEventFlags(rawValue: s.zoomTrigger))))
             }
 
             Divider()
-            Text("Pointer").font(.subheadline.bold())
+            Text(L("Pointer")).font(.subheadline.bold())
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text("Tracking speed")
+                    Text(L("Tracking speed"))
                     Spacer()
                     Text(String(format: "%.2f", PointerSpeed.value(atPosition: trackingPosition)))
                         .monospacedDigit().foregroundStyle(.secondary)
@@ -187,33 +213,33 @@ struct QuickPanel: View {
                 Slider(value: $trackingPosition, in: 0...Double(PointerSpeed.ticks.count - 1)) {
                     EmptyView()
                 } minimumValueLabel: {
-                    Text("Slow").font(.caption)
+                    Text(L("Slow")).font(.caption)
                 } maximumValueLabel: {
-                    Text("Fast").font(.caption)
+                    Text(L("Fast")).font(.caption)
                 }
                 .onChange(of: trackingPosition) { p in PointerSpeed.set(PointerSpeed.value(atPosition: p)) }
-                caption("Same setting as System Settings → Mouse → Tracking speed.")
+                caption(L("Same setting as System Settings → Mouse → Tracking speed."))
             }
 
             Divider()
-            Text("Dock: move app to this screen").font(.subheadline.bold())
-            Toggle("Middle-click a Dock icon", isOn: $s.dockMiddleClick)
+            Text(L("Dock: move app to this screen")).font(.subheadline.bold())
+            Toggle(L("Middle-click a Dock icon"), isOn: $s.dockMiddleClick)
             HStack {
-                Text("Click a Dock icon while holding")
+                Text(L("Click a Dock icon while holding"))
                 TriggerRecorder(trigger: $s.dockModifier)
             }
-            caption("Moves the app's windows to the screen under the pointer and brings the app to the front, also windows hidden on another desktop (e.g. behind a full-screen app).")
+            caption(L("Moves the app's windows to the screen under the pointer and brings the app to the front, also windows hidden on another desktop (e.g. behind a full-screen app)."))
 
             Divider()
-            Text("Buttons").font(.subheadline.bold())
-            Toggle("Side buttons: back / forward", isOn: $s.backForward)
-            Toggle("Middle-click autoscroll", isOn: $s.autoscroll)
-            Toggle("Middle-click on links stays native", isOn: $s.autoscrollKeepsLinks)
+            Text(L("Buttons")).font(.subheadline.bold())
+            Toggle(L("Side buttons: back / forward"), isOn: $s.backForward)
+            Toggle(L("Middle-click autoscroll"), isOn: $s.autoscroll)
+            Toggle(L("Middle-click on links stays native"), isOn: $s.autoscrollKeepsLinks)
                 .disabled(!s.autoscroll)
-                .help("Links open in a new tab as usual. Tabs and buttons too, where the app exposes them to Accessibility (e.g. Safari, not Chrome).")
+                .help(L("Links open in a new tab as usual. Tabs and buttons too, where the app exposes them to Accessibility (e.g. Safari, not Chrome)."))
 
             Divider()
-            Toggle("Launch at login", isOn: $launchAtLogin)
+            Toggle(L("Launch at login"), isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { on in
                     do {
                         if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -222,13 +248,13 @@ struct QuickPanel: View {
                     }
                 }
             HStack {
-                Button("Hide menu bar icon") { showMenuBarIcon = false }
-                    .help("GoodMouse keeps running. Open it again (e.g. via Spotlight) to show the icon.")
+                Button(L("Hide menu bar icon")) { showMenuBarIcon = false }
+                    .help(L("GoodMouse keeps running. Open it again (e.g. via Spotlight) to show the icon."))
                 Spacer()
-                Button("Advanced options…") { AdvancedWindow.show() }
-                    .help("App rules and fine tuning")
+                Button(L("Advanced options…")) { AdvancedWindow.show() }
+                    .help(L("App rules and fine tuning"))
                 Spacer()
-                Button("Quit") { NSApp.terminate(nil) }
+                Button(L("Quit")) { NSApp.terminate(nil) }
             }
         }
         .padding(14)
@@ -240,19 +266,20 @@ struct QuickPanel: View {
 struct AdvancedView: View {
     @ObservedObject private var s = Settings.shared
     @ObservedObject private var state = AppState.shared
+    @ObservedObject private var updater = Updater.shared
     @State private var newEntry = ""
     @FocusState private var typing: Bool
 
     var body: some View {
         Form {
-            Section("App rules") {
+            Section(L("App rules")) {
                 ForEach($s.appRules, id: \.entry) { $rule in
                     AppRuleRow(rule: $rule) { s.appRules.removeAll { $0.entry == rule.entry } }
                 }
                 if s.appRules.isEmpty {
-                    caption("No apps yet.")
+                    caption(L("No apps yet."))
                 }
-                Menu("Add a running app…") {
+                Menu(L("Add a running app…")) {
                     ForEach(runningApps(), id: \.processIdentifier) { app in
                         Button {
                             if let entry = app.ruleEntry { s.addRule(entry) }
@@ -262,43 +289,70 @@ struct AdvancedView: View {
                         }
                     }
                 }
-                LabeledContent("Add by name") {
+                LabeledContent(L("Add by name")) {
                     HStack {
                         // Label hidden: a Form right-aligns the text of labelled fields.
-                        TextField("", text: $newEntry, prompt: Text("App name, bundle id or file name"))
+                        TextField("", text: $newEntry, prompt: Text(L("App name, bundle id or file name")))
                             .labelsHidden()
                             .textFieldStyle(.roundedBorder)
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity)
                             .focused($typing)
                             .onSubmit(addTyped)
-                        Button("Add", action: addTyped).disabled(newEntry.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button(L("Add"), action: addTyped).disabled(newEntry.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
                 if s.appRules.contains(where: { $0.scroll == .classic }) {
-                    Stepper("Classic: lines per notch: \(s.excludedLines)", value: $s.excludedLines, in: 1...10)
+                    Stepper(L("Classic: lines per notch: %d", s.excludedLines), value: $s.excludedLines, in: 1...10)
                 }
-                caption("Smooth: like everywhere · Classic: no smoothing or autoscroll, still reversed · Off: GoodMouse ignores the app. 🔍 = zoom allowed. ⇧ = Shift + wheel scrolls sideways (turn off for games).")
+                caption(L("Smooth: like everywhere · Classic: no smoothing or autoscroll, still reversed · Off: GoodMouse ignores the app. 🔍 = zoom allowed. ⇧ = Shift + wheel scrolls sideways (turn off for games)."))
             }
 
-            Section("Fine tuning") {
-                SliderRow(title: "Glide", value: $s.tauMs, range: 10...120, step: 5, format: "%.0f ms")
-                SliderRow(title: "Bounce filter", value: $s.bounceMs, range: 0...150, step: 5, format: "%.0f ms")
-                caption("Bounces filtered: \(state.bouncesFiltered)")
-                SliderRow(title: "Autoscroll speed", value: $s.autoscrollSpeed, range: 0.3...3, step: 0.1, format: "%.1f×")
+            Section(L("Fine tuning")) {
+                SliderRow(title: L("Glide"), value: $s.tauMs, range: 10...120, step: 5, format: "%.0f ms")
+                SliderRow(title: L("Bounce filter"), value: $s.bounceMs, range: 0...150, step: 5, format: "%.0f ms")
+                caption(L("Bounces filtered: %d", state.bouncesFiltered))
+                SliderRow(title: L("Autoscroll speed"), value: $s.autoscrollSpeed, range: 0.3...3, step: 0.1, format: "%.1f×")
                     .disabled(!s.autoscroll)
-                Toggle("Swap back and forward", isOn: $s.swapBackForward)
+                Toggle(L("Swap back and forward"), isOn: $s.swapBackForward)
                 caption(sideButtonText)
+            }
+
+            Section(L("Updates")) {
+                Toggle(L("Check for updates automatically"),
+                       isOn: Binding(get: { updater.autoCheck == true }, set: { updater.setAutoCheck($0) }))
+                caption(updatePrivacyText)
+                HStack {
+                    Button(L("Check now")) { updater.check(manual: true) }.disabled(updater.busy)
+                    Text(updateStatusText).font(.caption).foregroundStyle(.secondary)
+                }
+                UpdateRow(includingSkipped: true)
+                if !updater.canInstall {
+                    caption(L("This copy isn't signed with the release certificate (e.g. built from source). Updates open the download page instead of installing themselves."))
+                }
+                if let feed = updater.testFeed {
+                    caption(L("Test source instead of GitHub: %@", feed.absoluteString))
+                }
             }
         }
         .formStyle(.grouped)
         .frame(minWidth: 440, minHeight: 300)
     }
 
+    private var updateStatusText: String {
+        switch updater.phase {
+        case .checking: return L("Checking…")
+        case .upToDate: return L("GoodMouse %@ is up to date.", appVersion)
+        default:
+            guard let date = updater.lastCheck else { return L("Not checked yet.") }
+            return L("Last checked: %@", date.formatted(date: .abbreviated, time: .shortened))
+        }
+    }
+
     private var sideButtonText: String {
-        guard let b = state.lastSideButton else { return "Last side button: none pressed yet" }
+        guard let b = state.lastSideButton else { return L("Last side button: none pressed yet") }
         let back = (b == 3) != s.swapBackForward
-        return "Last side button: #\(b) → \(back ? "back" : "forward")"
+        return L("Last side button: #%d → %@", b, back ? L("back") : L("forward"))
     }
 
     private func addTyped() {
@@ -314,6 +368,43 @@ struct AdvancedView: View {
                 && $0.bundleIdentifier != Bundle.main.bundleIdentifier
                 && !listed.contains($0.ruleEntry!.lowercased()) }
             .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+    }
+}
+
+private var updatePrivacyText: String {
+    L("When it starts and once a day, GoodMouse asks GitHub for the latest version number. GitHub sees your IP address, as with any website; nothing else is sent. Updates are only shown here, never as a notification.")
+}
+
+/// "Update available: 2.12" with Skip · View changelog · Update, plus progress and errors.
+/// Shown in the quick panel and in Advanced options (there also when skipped).
+private struct UpdateRow: View {
+    @ObservedObject private var u = Updater.shared
+    let includingSkipped: Bool
+
+    var body: some View {
+        if let r = u.visible(includingSkipped: includingSkipped) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("Update available: %@", r.version.description)).foregroundStyle(.secondary)
+                HStack {
+                    if u.visible() != nil { Button(L("Skip")) { u.skip() }.disabled(u.busy) }
+                    Button(L("View changelog")) { u.openChangelog() }
+                    Spacer()
+                    Button(u.canInstall ? L("Update") : L("Download…")) { u.install() }.disabled(u.busy)
+                }
+                if let status { caption(status) }
+            }
+        } else if case .failed(let message) = u.phase {
+            caption(message)
+        }
+    }
+
+    private var status: String? {
+        switch u.phase {
+        case .downloading: return L("Downloading…")
+        case .installing: return L("Installing… GoodMouse restarts in a moment.")
+        case .failed(let message): return message
+        default: return nil
+        }
     }
 }
 
@@ -342,26 +433,26 @@ private struct AppRuleRow: View {
             } else {
                 Image(systemName: "app.dashed").frame(width: 16)
                 Text(rule.entry).lineLimit(1).truncationMode(.tail)
-                    .help("Matched by name")
+                    .help(L("Matched by name"))
             }
             Spacer(minLength: 4)
-            Picker("Scrolling", selection: $rule.scroll) {
-                Text("Smooth").tag(ScrollRule.smooth)
-                Text("Classic").tag(ScrollRule.classic)
-                Text("Off").tag(ScrollRule.off)
+            Picker(L("Scrolling"), selection: $rule.scroll) {
+                Text(L("Smooth")).tag(ScrollRule.smooth)
+                Text(L("Classic")).tag(ScrollRule.classic)
+                Text(L("Off")).tag(ScrollRule.off)
             }
             .labelsHidden().pickerStyle(.menu).fixedSize()
             Toggle(isOn: $rule.zoom) { Image(systemName: "magnifyingglass") }
                 .toggleStyle(.button)
                 .disabled(rule.scroll == .off)
-                .help(rule.zoom ? "Zoom with the wheel allowed" : "Zoom with the wheel off in this app")
-            Toggle(isOn: $rule.shiftSideways) { Text("⇧") }
+                .help(rule.zoom ? L("Zoom with the wheel allowed") : L("Zoom with the wheel off in this app"))
+            Toggle(isOn: $rule.shiftSideways) { Text(verbatim: "⇧") }
                 .toggleStyle(.button)
-                .help(rule.shiftSideways ? "Shift + wheel scrolls sideways (macOS default)"
-                                         : "Shift + wheel keeps scrolling vertically in this app")
+                .help(rule.shiftSideways ? L("Shift + wheel scrolls sideways (macOS default)")
+                                         : L("Shift + wheel keeps scrolling vertically in this app"))
             Button(action: remove) { Image(systemName: "minus.circle.fill") }
                 .buttonStyle(.borderless).foregroundStyle(.secondary)
-                .help("Remove rule")
+                .help(L("Remove rule"))
         }
     }
 }
@@ -379,14 +470,14 @@ private struct TriggerRecorder: View {
             Button {
                 recording ? stop() : start()
             } label: {
-                Text(recording ? (peak.isEmpty ? (hint ?? "Press key…") : modifierSymbols(peak))
-                               : (trigger == 0 ? "Off" : modifierSymbols(CGEventFlags(rawValue: trigger))))
+                Text(recording ? (peak.isEmpty ? (hint ?? L("Press key…")) : modifierSymbols(peak))
+                               : (trigger == 0 ? L("Off") : modifierSymbols(CGEventFlags(rawValue: trigger))))
                     .frame(minWidth: 44)
             }
-            .help("Click, then press ⌘, ⌃, ⌥, ⇧ or fn (or a combination). Esc cancels, × turns it off.")
+            .help(L("Click, then press ⌘, ⌃, ⌥, ⇧ or fn (or a combination). Esc cancels, × turns it off."))
             if trigger != 0 && !recording {
                 Button { trigger = 0 } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.borderless).foregroundStyle(.secondary).help("Turn off")
+                    .buttonStyle(.borderless).foregroundStyle(.secondary).help(L("Turn off"))
             }
         }
         .onDisappear(perform: stop)
@@ -398,7 +489,7 @@ private struct TriggerRecorder: View {
         hint = nil
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { event in
             if event.type == .keyDown {
-                if event.keyCode == 53 { stop() } else { hint = "Modifier keys only" }   // Esc cancels
+                if event.keyCode == 53 { stop() } else { hint = L("Modifier keys only") }   // Esc cancels
                 return nil
             }
             let now = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue)).intersection(zoomTriggerMask)
@@ -429,7 +520,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
     override init() {
         super.init()
         Self.shared = self
-        item.button?.image = NSImage(systemSymbolName: "computermouse", accessibilityDescription: "GoodMouse")
+        updateIcon(dot: false)
         item.button?.target = self
         item.button?.action = #selector(toggle)
         popover.behavior = .transient
@@ -441,6 +532,31 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
                                                                   object: nil, queue: .main) { [weak self] _ in
             self?.updateVisibility()
         }
+        // A small dot on the icon while an update is available and not skipped.
+        updateObserver = Updater.shared.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.updateIcon(dot: Updater.shared.visible() != nil) }
+        }
+    }
+
+    private var updateObserver: AnyCancellable?
+    private var dotShown: Bool?
+
+    private func updateIcon(dot: Bool) {
+        guard dot != dotShown, let base = NSImage(systemSymbolName: "computermouse", accessibilityDescription: nil) else { return }
+        dotShown = dot
+        var image = base
+        if dot {
+            image = NSImage(size: base.size, flipped: false) { rect in
+                base.draw(in: rect)
+                let d: CGFloat = 5
+                NSColor.black.setFill()
+                NSBezierPath(ovalIn: NSRect(x: rect.maxX - d, y: rect.maxY - d, width: d, height: d)).fill()
+                return true
+            }
+            image.isTemplate = true
+        }
+        image.accessibilityDescription = dot ? L("GoodMouse, update available") : "GoodMouse"
+        item.button?.image = image
     }
 
     private var iconShown: Bool?
@@ -483,7 +599,7 @@ enum AdvancedWindow {
             let host = NSHostingController(rootView: AdvancedView())
             host.sizingOptions = [.minSize]   // freely resizable; the form scrolls inside
             let w = NSWindow(contentViewController: host)
-            w.title = "GoodMouse Advanced Options"
+            w.title = L("GoodMouse Advanced Options")
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             w.isReleasedWhenClosed = false
             let maxHeight = (NSScreen.main?.visibleFrame.height ?? 800) - 40
